@@ -6,10 +6,12 @@ const {
   getMatchingRows, getPopularTimetableDayMasks,
   getReferencedRoute, getRouteVariants, getTableColumns, getVariantTableRows,
   getVariantTimetable, getDateSchedule, getTripFares, isServiceActiveOnDate, loadGtfs, loadGtfsFiles, summarizeTripField,
-  decodeTripFieldValue, decodePickupType, decodeDropOffType, processGtfsColor,
+  decodeTripFieldValue, decodePickupType, decodeDropOffType,
+  decodeContinuousPickup, decodeContinuousDropOff,
+  describeContinuousPickup, describeContinuousDropOff, processGtfsColor,
   canMergeRouteVariants, mergeRouteVariantPair, mergeRouteVariants, mergeRouteVariantsInFeed,
   splitTimetableCalendarRanges, WHEELCHAIR_ACCESSIBLE_VALUES, BIKES_ALLOWED_VALUES, CARS_ALLOWED_VALUES,
-  PICKUP_TYPES, DROP_OFF_TYPES,
+  PICKUP_TYPES, DROP_OFF_TYPES, CONTINUOUS_SERVICE_VALUES,
 } = require("../dist/gtfs.cjs");
 const {
   WarningCollector, WARNING_DESCRIPTIONS, WARNING_TYPES,
@@ -422,6 +424,25 @@ test("decodes GTFS pickup and drop-off types", () => {
   assert.equal(decodePickupType(PICKUP_TYPES.NO_SERVICE), "no pickup");
   assert.equal(decodeDropOffType(DROP_OFF_TYPES.PHONE_AGENCY), "drop-off by phone");
   assert.equal(decodePickupType(99), "pickup type 99");
+});
+
+test("decodes GTFS continuous pickup and drop-off values", () => {
+  assert.equal(decodeContinuousPickup(CONTINUOUS_SERVICE_VALUES.CONTINUOUS), "Continuous");
+  assert.equal(decodeContinuousPickup(null), "Not available");
+  assert.equal(decodeContinuousPickup(CONTINUOUS_SERVICE_VALUES.NOT_AVAILABLE), "Not available");
+  assert.equal(decodeContinuousPickup(CONTINUOUS_SERVICE_VALUES.PHONE_AGENCY), "Phone agency");
+  assert.equal(decodeContinuousDropOff(CONTINUOUS_SERVICE_VALUES.COORDINATE_WITH_DRIVER), "Coordinate with driver");
+  assert.equal(decodeContinuousDropOff(99), "Unrecognized");
+  assert.equal(describeContinuousPickup(CONTINUOUS_SERVICE_VALUES.CONTINUOUS), "Continuous stopping pickup");
+  assert.equal(
+    describeContinuousPickup(CONTINUOUS_SERVICE_VALUES.PHONE_AGENCY),
+    "Must phone agency to arrange continuous stopping pickup",
+  );
+  assert.equal(
+    describeContinuousDropOff(CONTINUOUS_SERVICE_VALUES.COORDINATE_WITH_DRIVER),
+    "Must coordinate with driver to arrange continuous stopping drop-off",
+  );
+  assert.equal(describeContinuousDropOff(99), "Unrecognized continuous drop-off value");
 });
 
 test("summarizes trip accessibility with missing values left unprovided", () => {

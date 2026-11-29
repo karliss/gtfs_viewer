@@ -2,7 +2,9 @@ import {
   decodeRouteType, getMatchingRows, getReferencedRoute, getRouteVariants, getTableColumns, getVariantTableRows, summarizeTripField,
   getVariantTimetable, getVariantCalendarExceptionDates, formatTimetableDayRange,
   getDateSchedule, getTripFares, isServiceActiveOnDate,
-  gtfsDateToIso, isoDateToGtfs, decodeTripFieldValue, decodePickupType, decodeDropOffType, processGtfsColor,
+  gtfsDateToIso, isoDateToGtfs, decodeTripFieldValue, decodePickupType, decodeDropOffType,
+  decodeContinuousPickup, decodeContinuousDropOff, describeContinuousPickup, describeContinuousDropOff,
+  processGtfsColor,
   mergeRouteVariants, mergeRouteVariantsInFeed,
   WHEELCHAIR_ACCESSIBLE_VALUES, BIKES_ALLOWED_VALUES, CARS_ALLOWED_VALUES, PICKUP_TYPES, DROP_OFF_TYPES,
   type GtfsFeed, type GtfsRow, type GtfsTable, type RouteVariant, type FareResult,
@@ -717,6 +719,17 @@ function renderUrlCell(_column: string, value: string | number | null): HTMLTabl
   return cell;
 }
 
+function renderContinuousServiceCell(
+  column: string,
+  value: number,
+  label: (value: number) => string,
+  description: (value: number) => string,
+): HTMLTableCellElement {
+  const cell = renderGenericCell(column, `${label(value)} (${value})`);
+  cell.title = `${description(value)} (raw value: ${value})`;
+  return cell;
+}
+
 function routeTypeLabel(value: string | number): string {
   const text = String(value);
   const name = decodeRouteType(text);
@@ -827,6 +840,16 @@ function renderRoutesCell(column: string, value: string | number | null): HTMLTa
   if (column === "route_url") return renderUrlCell(column, value);
   if (column === "route_type" && value !== null) {
     return renderGenericCell(column, routeTypeLabel(value));
+  }
+  if (column === "continuous_pickup" && typeof value === "number") {
+    return renderContinuousServiceCell(
+      column, value, decodeContinuousPickup, describeContinuousPickup,
+    );
+  }
+  if (column === "continuous_drop_off" && typeof value === "number") {
+    return renderContinuousServiceCell(
+      column, value, decodeContinuousDropOff, describeContinuousDropOff,
+    );
   }
   if (column === "route_color" || column === "route_text_color") {
     const color = processGtfsColor(typeof value === "string" ? value : null);
@@ -1183,6 +1206,23 @@ const tableCellRenderers: Record<string, CellRenderer> = {
     ? renderUrlCell(column, value) : renderGenericCell(column, value),
   "stops.txt": (column, value) => column === "stop_url"
     ? renderUrlCell(column, value) : renderGenericCell(column, value),
+  "stop_times.txt": (column, value) => {
+    if (column === "continuous_pickup" && typeof value === "number") {
+      return renderContinuousServiceCell(
+        column, value, decodeContinuousPickup, describeContinuousPickup,
+      );
+    }
+    if (column === "continuous_drop_off" && typeof value === "number") {
+      return renderContinuousServiceCell(
+        column, value, decodeContinuousDropOff, describeContinuousDropOff,
+      );
+    }
+    return renderGenericCell(column, value);
+  },
+  "feed_info.txt": (column, value) => column === "feed_publisher_url" || column === "feed_contact_url"
+    ? renderUrlCell(column, value) : renderGenericCell(column, value),
+  "attributions.txt": (column, value) => column === "attribution_url"
+    ? renderUrlCell(column, value) : renderGenericCell(column, value),
 };
 
 function showTrip(trip: GtfsRow<"trips.txt">): void {
@@ -1527,6 +1567,19 @@ function showTrip(trip: GtfsRow<"trips.txt">): void {
     fareControl.append(fareOrigin, fareValue);
     row.append(fareControl);
     item.append(row);
+    const continuousPickup = stopTime.fields.continuous_pickup;
+    const continuousDropOff = stopTime.fields.continuous_drop_off;
+    if (continuousPickup !== null || continuousDropOff !== null) {
+      const continuousAccess = document.createElement("p");
+      continuousAccess.className = "trip-stop-continuous";
+      continuousAccess.textContent = [
+        continuousPickup === null ? null
+          : `${describeContinuousPickup(continuousPickup)} (raw value: ${continuousPickup})`,
+        continuousDropOff === null ? null
+          : `${describeContinuousDropOff(continuousDropOff)} (raw value: ${continuousDropOff})`,
+      ].filter((value): value is string => value !== null).join("; ");
+      item.append(continuousAccess);
+    }
     tripStopList.append(item);
   }
   if (!stopRows.length) tripStopList.append(document.createTextNode("No stop times"));
@@ -1890,6 +1943,10 @@ function showRoute(route: GtfsRow<"routes.txt">): void {
       description.textContent = "(empty)";
     } else if (name === "agency_id") {
       description.append(agencyLink(String(value), true));
+    } else if (name === "continuous_pickup" && typeof value === "number") {
+      description.textContent = `${describeContinuousPickup(value)} (raw value: ${value})`;
+    } else if (name === "continuous_drop_off" && typeof value === "number") {
+      description.textContent = `${describeContinuousDropOff(value)} (raw value: ${value})`;
     } else {
       description.append(...renderRoutesCell(name, value).childNodes);
     }
