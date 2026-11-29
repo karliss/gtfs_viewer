@@ -535,6 +535,11 @@ input[type="file"] {
   margin-bottom: 0.25rem;
 }
 
+.trip-stop-continuous {
+  margin: 0.15rem 0 0 0.5rem;
+  color: #52617a;
+}
+
 .trip-calendar-summary p {
   margin: 0.25rem 0;
   color: #52617a;
@@ -565,6 +570,20 @@ input[type="file"] {
 .trip-calendar-table td:nth-child(2) {
   min-width: 18rem;
   text-align: left;
+}
+
+#date-schedule-rule-table th:first-child,
+#date-schedule-rule-table td:first-child {
+  min-width: 9rem;
+  max-width: 12rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#date-schedule-rule-table td:first-child .route-link {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .trip-calendar-active {

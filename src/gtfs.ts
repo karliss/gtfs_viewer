@@ -52,6 +52,13 @@ export const DROP_OFF_TYPES = {
   COORDINATE: 3,
 } as const;
 
+export const CONTINUOUS_SERVICE_VALUES = {
+  CONTINUOUS: 0,
+  NOT_AVAILABLE: 1,
+  PHONE_AGENCY: 2,
+  COORDINATE_WITH_DRIVER: 3,
+} as const;
+
 export function decodePickupType(value: number | null): string {
   if (value === null || value === PICKUP_TYPES.REGULAR) return "regular pickup";
   if (value === PICKUP_TYPES.NO_SERVICE) return "no pickup";
@@ -66,6 +73,44 @@ export function decodeDropOffType(value: number | null): string {
   if (value === DROP_OFF_TYPES.PHONE_AGENCY) return "drop-off by phone";
   if (value === DROP_OFF_TYPES.COORDINATE) return "drop-off by coordinate";
   return `drop-off type ${value}`;
+}
+
+function decodeContinuousService(value: number | null): string {
+  if (value === CONTINUOUS_SERVICE_VALUES.CONTINUOUS) return "Continuous";
+  if (value === null || value === CONTINUOUS_SERVICE_VALUES.NOT_AVAILABLE) return "Not available";
+  if (value === CONTINUOUS_SERVICE_VALUES.PHONE_AGENCY) return "Phone agency";
+  if (value === CONTINUOUS_SERVICE_VALUES.COORDINATE_WITH_DRIVER) return "Coordinate with driver";
+  return "Unrecognized";
+}
+
+export function decodeContinuousPickup(value: number | null): string {
+  return decodeContinuousService(value);
+}
+
+export function decodeContinuousDropOff(value: number | null): string {
+  return decodeContinuousService(value);
+}
+
+function describeContinuousService(value: number | null, service: "pickup" | "drop-off"): string {
+  if (value === CONTINUOUS_SERVICE_VALUES.CONTINUOUS) return `Continuous stopping ${service}`;
+  if (value === null || value === CONTINUOUS_SERVICE_VALUES.NOT_AVAILABLE) {
+    return `No continuous stopping ${service}`;
+  }
+  if (value === CONTINUOUS_SERVICE_VALUES.PHONE_AGENCY) {
+    return `Must phone agency to arrange continuous stopping ${service}`;
+  }
+  if (value === CONTINUOUS_SERVICE_VALUES.COORDINATE_WITH_DRIVER) {
+    return `Must coordinate with driver to arrange continuous stopping ${service}`;
+  }
+  return `Unrecognized continuous ${service} value`;
+}
+
+export function describeContinuousPickup(value: number | null): string {
+  return describeContinuousService(value, "pickup");
+}
+
+export function describeContinuousDropOff(value: number | null): string {
+  return describeContinuousService(value, "drop-off");
 }
 
 export function decodeTripFieldValue(
