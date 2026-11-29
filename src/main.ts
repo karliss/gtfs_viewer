@@ -30,6 +30,10 @@ import {
   WarningCollector,
   type GtfsWarning, type WarningType,
 } from "./warnings";
+import {
+  getGtfsFieldDescription,
+  type GtfsFieldRenderer,
+} from "./gtfs-schema";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 const app = document.querySelector<HTMLElement>("#app");
@@ -858,9 +862,36 @@ function renderRoutesCell(column: string, value: string | number | null): HTMLTa
     cell.append(createColorSwatch(color.css), document.createTextNode(color.raw));
     return cell;
   }
-
   return renderGenericCell(column, value);
 }
+
+const fieldCellRenderers: Record<GtfsFieldRenderer, CellRenderer> = {
+  text: renderGenericCell,
+  url: renderUrlCell,
+  route_type: (column, value) => value === null
+    ? renderGenericCell(column, value)
+    : renderGenericCell(column, routeTypeLabel(value)),
+  continuous_pickup: (column, value) => typeof value === "number"
+    ? renderContinuousServiceCell(column, value, decodeContinuousPickup, describeContinuousPickup)
+    : renderGenericCell(column, value),
+  continuous_drop_off: (column, value) => typeof value === "number"
+    ? renderContinuousServiceCell(column, value, decodeContinuousDropOff, describeContinuousDropOff)
+    : renderGenericCell(column, value),
+  color: (column, value) => {
+    const color = processGtfsColor(typeof value === "string" ? value : null);
+    if (!color) return renderGenericCell(column, value);
+    const cell = document.createElement("td");
+    cell.append(createColorSwatch(color.css), document.createTextNode(color.raw));
+    return cell;
+  },
+  agency: renderGenericCell,
+  route: renderGenericCell,
+  zone: renderGenericCell,
+  shape: renderGenericCell,
+  service: renderGenericCell,
+  trip: renderGenericCell,
+  stop: renderGenericCell,
+};
 
 function showAgency(agency: GtfsRow<"agency.txt">): void {
   const list = document.createElement("dl");
@@ -1199,31 +1230,6 @@ function showStopOnMap(stop: GtfsRow<"stops.txt">): void {
   showStopsMap();
   mapView?.showStopPopup(stop.fields.stop_id ?? "", position);
 }
-
-const tableCellRenderers: Record<string, CellRenderer> = {
-  "routes.txt": renderRoutesCell,
-  "agency.txt": (column, value) => column === "agency_url" || column === "agency_fare_url"
-    ? renderUrlCell(column, value) : renderGenericCell(column, value),
-  "stops.txt": (column, value) => column === "stop_url"
-    ? renderUrlCell(column, value) : renderGenericCell(column, value),
-  "stop_times.txt": (column, value) => {
-    if (column === "continuous_pickup" && typeof value === "number") {
-      return renderContinuousServiceCell(
-        column, value, decodeContinuousPickup, describeContinuousPickup,
-      );
-    }
-    if (column === "continuous_drop_off" && typeof value === "number") {
-      return renderContinuousServiceCell(
-        column, value, decodeContinuousDropOff, describeContinuousDropOff,
-      );
-    }
-    return renderGenericCell(column, value);
-  },
-  "feed_info.txt": (column, value) => column === "feed_publisher_url" || column === "feed_contact_url"
-    ? renderUrlCell(column, value) : renderGenericCell(column, value),
-  "attributions.txt": (column, value) => column === "attribution_url"
-    ? renderUrlCell(column, value) : renderGenericCell(column, value),
-};
 
 function showTrip(trip: GtfsRow<"trips.txt">): void {
   if (!feed) return;
@@ -2292,19 +2298,22 @@ function renderTable(table: GtfsTable): void {
   const matchingRows = getMatchingRows(table, tableSearch.value);
   const start = page * pageSize;
   const rows = document.createDocumentFragment();
-  const renderCell = tableCellRenderers[table.kind] ?? renderGenericCell;
   for (const values of matchingRows.slice(start, start + pageSize)) {
     const row = document.createElement("tr");
     const fields: Record<string, string | number | null> = values.fields;
     for (const column of recognized) {
       const value = fields[column];
+      const fieldDescription = table.kind === "unknown"
+        ? undefined
+        : getGtfsFieldDescription(table.kind, column);
+      const renderer = fieldDescription?.renderer ?? "text";
       const referencedRoute = getReferencedRoute(routesById, table.kind, column, value);
-      if (column === "agency_id" && value && agenciesById.has(String(value))) {
+      if (renderer === "agency" && value && agenciesById.has(String(value))) {
         const cell = document.createElement("td");
         cell.append(agencyLink(String(value)));
         row.append(cell);
-      } else if (table.kind === "fare_rules.txt" && (column === "origin_id" || column === "destination_id" || column === "contains_id")
-        && value && feed?.tables.some((candidate) => candidate.kind === "stops.txt")) {
+      } else if (renderer === "zone" && value
+        && feed?.tables.some((candidate) => candidate.kind === "stops.txt")) {
         const cell = document.createElement("td");
         const button = document.createElement("button");
         button.type = "button";
@@ -2314,7 +2323,7 @@ function renderTable(table: GtfsTable): void {
         button.addEventListener("click", () => showZoneStops(String(value)));
         cell.append(button);
         row.append(cell);
-      } else if (column === "shape_id" && value && feed?.indexes.shapesById.has(String(value))) {
+      } else if (renderer === "shape" && value && feed?.indexes.shapesById.has(String(value))) {
         const cell = document.createElement("td");
         const button = document.createElement("button");
         button.type = "button";
@@ -2333,7 +2342,7 @@ function renderTable(table: GtfsTable): void {
         button.addEventListener("click", () => showRoute(referencedRoute));
         cell.append(button);
         row.append(cell);
-      } else if (column === "service_id" && value) {
+      } else if (renderer === "service" && value) {
         const cell = document.createElement("td");
         const button = document.createElement("button");
         button.type = "button";
@@ -2342,7 +2351,7 @@ function renderTable(table: GtfsTable): void {
         button.addEventListener("click", () => showServiceTable(String(value)));
         cell.append(button);
         row.append(cell);
-      } else if (column === "trip_id" && value && feed?.indexes.tripsById.get(String(value))) {
+      } else if (renderer === "trip" && value && feed?.indexes.tripsById.get(String(value))) {
         const cell = document.createElement("td");
         const button = document.createElement("button");
         button.type = "button";
@@ -2351,7 +2360,7 @@ function renderTable(table: GtfsTable): void {
         button.addEventListener("click", () => showTrip(feed!.indexes.tripsById.get(String(value))!));
         cell.append(button);
         row.append(cell);
-      } else if (column === "stop_id" && value && feed?.indexes.stopsById.get(String(value))) {
+      } else if (renderer === "stop" && value && feed?.indexes.stopsById.get(String(value))) {
         const cell = document.createElement("td");
         const button = document.createElement("button");
         button.type = "button";
@@ -2361,7 +2370,7 @@ function renderTable(table: GtfsTable): void {
         cell.append(button);
         row.append(cell);
       } else {
-        row.append(renderCell(column, value));
+        row.append(fieldCellRenderers[renderer](column, value));
       }
     }
     if (additional.length > 0) {

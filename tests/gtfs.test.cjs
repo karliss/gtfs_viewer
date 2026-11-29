@@ -9,6 +9,7 @@ const {
   decodeTripFieldValue, decodePickupType, decodeDropOffType,
   decodeContinuousPickup, decodeContinuousDropOff,
   describeContinuousPickup, describeContinuousDropOff, processGtfsColor,
+  getGtfsFieldDescription,
   canMergeRouteVariants, mergeRouteVariantPair, mergeRouteVariants, mergeRouteVariantsInFeed,
   splitTimetableCalendarRanges, WHEELCHAIR_ACCESSIBLE_VALUES, BIKES_ALLOWED_VALUES, CARS_ALLOWED_VALUES,
   PICKUP_TYPES, DROP_OFF_TYPES, CONTINUOUS_SERVICE_VALUES,
@@ -477,6 +478,33 @@ test("summarizes trip accessibility with missing values left unprovided", () => 
     { value: 2, count: 1, percent: 20 },
     { value: null, count: 2, percent: 40 },
   ]);
+});
+
+test("provides centralized field descriptions for value types and renderers", () => {
+  assert.deepEqual(getGtfsFieldDescription("stops.txt", "stop_lat"), {
+    type: "float",
+    renderer: "text",
+  });
+  assert.deepEqual(getGtfsFieldDescription("routes.txt", "route_url"), {
+    type: "text",
+    renderer: "url",
+  });
+  assert.deepEqual(getGtfsFieldDescription("stop_times.txt", "continuous_pickup"), {
+    type: "integer",
+    renderer: "continuous_pickup",
+    implicitDefault: 1,
+    enumRange: [0, 3],
+  });
+  assert.deepEqual(getGtfsFieldDescription("fare_rules.txt", "origin_id"), {
+    type: "text",
+    renderer: "zone",
+  });
+  assert.equal(getGtfsFieldDescription("trips.txt", "wheelchair_accessible")?.implicitDefault, 0);
+  assert.equal(getGtfsFieldDescription("stop_times.txt", "timepoint")?.implicitDefault, 1);
+  assert.deepEqual(getGtfsFieldDescription("trips.txt", "wheelchair_accessible")?.enumRange, [0, 2]);
+  assert.deepEqual(getGtfsFieldDescription("routes.txt", "route_type")?.enumRange, [0, 12]);
+  assert.deepEqual(getGtfsFieldDescription("calendar_dates.txt", "exception_type")?.enumRange, [1, 2]);
+  assert.deepEqual(getGtfsFieldDescription("transfers.txt", "transfer_type")?.enumRange, [0, 5]);
 });
 
 test("normalizes numeric fields and preserves missing values as null", () => {
