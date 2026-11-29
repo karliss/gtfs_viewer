@@ -1,11 +1,14 @@
 import { unzipSync } from "fflate";
 import Papa from "papaparse";
 import {
-  gtfsFloatFields, gtfsIntegerFields, gtfsFields, type GtfsFields, type GtfsTableName,
+  gtfsFields, getGtfsFieldDescription, type GtfsFields, type GtfsTableName,
 } from "./gtfs-schema";
 import type { GtfsWarning, WarningCollector } from "./warnings";
 
-export type { GtfsFields, GtfsTableName } from "./gtfs-schema";
+export type {
+  GtfsFieldDescription, GtfsFieldRenderer, GtfsFieldValueType, GtfsFields, GtfsTableName,
+} from "./gtfs-schema";
+export { getGtfsColumnDescription, getGtfsFieldDescription, gtfsColumnDescriptions, gtfsFieldDescriptions } from "./gtfs-schema";
 
 export interface GtfsColor {
   raw: string;
@@ -1090,10 +1093,6 @@ function parseTable(name: string, columns: string[], records: string[][], collec
   const kind = isGtfsTableName(key) ? key : "unknown";
   const fields: readonly string[] = kind === "unknown" ? [] : gtfsFields[kind];
   const fieldNames = new Set(fields);
-  const floatFields = new Set<string>(kind === "unknown" ? [] :
-    (gtfsFloatFields as Partial<Record<GtfsTableName, readonly string[]>>)[kind] ?? []);
-  const integerFields = new Set<string>(kind === "unknown" ? [] :
-    (gtfsIntegerFields as Partial<Record<GtfsTableName, readonly string[]>>)[kind] ?? []);
   const columnIndexes = new Map(columns.map((column, index) => [column, index]));
   const unknownColumns = columns
     .map((column, index) => ({ column, index }))
@@ -1119,12 +1118,14 @@ function parseTable(name: string, columns: string[], records: string[][], collec
     if (fieldNames.has(column)) {
       const normalized = value.trim();
       if (!normalized) return null;
-      if (floatFields.has(column) || integerFields.has(column)) {
-        const valid = floatFields.has(column)
+      const description = kind === "unknown" ? undefined : getGtfsFieldDescription(kind, column);
+      if (description?.type === "float" || description?.type === "integer") {
+        const valid = description.type === "float"
           ? /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)
           : /^[+-]?\d+$/.test(normalized);
         const parsed = Number(normalized);
-        if (valid && Number.isFinite(parsed) && (floatFields.has(column) || Number.isSafeInteger(parsed))) {
+        if (valid && Number.isFinite(parsed)
+          && (description.type === "float" || Number.isSafeInteger(parsed))) {
           return parsed;
         }
         collector?.add({
