@@ -26,16 +26,24 @@ test("whole week combines single-day trips and extra trips at overlapping times"
   const timetable = getVariantTimetable(feed, variant)[0];
 
   assert.deepEqual(timetable.popularDays, [[1], [2, 3, 4, 5, 6, 7]]);
-  assert.deepEqual(timetable.rows.find(({ hour }) => hour === 7)?.departures, [{
-    minute: 10,
-    days: [1, 2, 3, 4, 5, 6, 7],
-    tripIds: ["M1", "T1", "W1", "H1", "F1", "SA1", "SU1", "EA1", "EA2", "EW1"],
-    multipleTrips: true,
-  }]);
+  assert.deepEqual(timetable.rows.find(({ hour }) => hour === 7)?.departures, [
+    {
+      minute: 10,
+      days: [1, 2, 3, 4, 5, 6, 7],
+      tripIds: ["M1", "T1", "W1", "H1", "F1", "SA1", "SU1"],
+      multipleTrips: false,
+    },
+    {
+      minute: 40,
+      days: [1, 2, 3, 4, 5],
+      tripIds: ["EA1", "EA2"],
+      multipleTrips: true,
+    },
+  ]);
   assert.deepEqual(timetable.rows.find(({ hour }) => hour === 8)?.departures, [{
     minute: 10,
-    days: [1],
-    tripIds: ["EM1", "EM2"],
+    days: [1, 6, 7],
+    tripIds: ["EW1", "EM1", "EM2"],
     multipleTrips: true,
   }]);
 });
