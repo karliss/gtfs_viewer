@@ -2064,6 +2064,29 @@ function showRoute(route: GtfsRow<"routes.txt">): void {
         description.className = "not-provided";
       }
       if (name === "Trips" && feed.tables.some((table) => table.kind === "trips.txt")) {
+        description.replaceChildren();
+        description.append(`${variant.trips.length} trips`);
+        const exampleTrips = variant.trips
+          .map((trip) => trip.fields.trip_id)
+          .filter((tripId): tripId is string => Boolean(tripId))
+          .slice(0, 5);
+        if (exampleTrips.length) {
+          description.append(" · ");
+          for (const [exampleIndex, tripId] of exampleTrips.entries()) {
+            if (exampleIndex) description.append(", ");
+            const tripButton = document.createElement("button");
+            tripButton.type = "button";
+            tripButton.className = "route-link";
+            tripButton.textContent = tripId;
+            tripButton.title = "Open trip";
+            tripButton.addEventListener("click", () => {
+              const trip = activeFeed.indexes.tripsById.get(tripId);
+              if (trip) showTrip(trip);
+            });
+            description.append(tripButton);
+          }
+          if (variant.trips.length > 5) description.append("...");
+        }
         const tripsButton = document.createElement("button");
         tripsButton.type = "button";
         tripsButton.className = "route-map-icon";
@@ -2153,13 +2176,27 @@ function showRoute(route: GtfsRow<"routes.txt">): void {
               const serviceDays = new Set(departure.days ?? [1, 2, 3, 4, 5, 6, 7]);
               const matchingDays = popularDays.filter((day) => serviceDays.has(day));
               if (matchingDays.length === 0) continue;
-              const minute = document.createElement("span");
-              minute.className = "timetable-minute";
               const dayClarification = matchingDays.length === popularDays.length
                 ? ""
                 : ` (${formatTimetableDayRange(matchingDays)})`;
-              minute.textContent = `${String(departure.minute).padStart(2, "0")}${dayClarification}`;
-              column.append(minute, " ");
+              if (departure.tripIds?.length) {
+                const minute = document.createElement("button");
+                minute.type = "button";
+                minute.className = "timetable-minute schedule-date-button";
+                minute.textContent = String(departure.minute).padStart(2, "0");
+                minute.title = departure.tripIds.length === 1
+                  ? `Open trip ${departure.tripIds[0]}`
+                  : `View ${departure.tripIds.length} trips`;
+                minute.addEventListener("click", () => showTimetableTrips(departure.tripIds));
+                column.append(minute);
+                if (dayClarification) column.append(document.createTextNode(dayClarification));
+                column.append(" ");
+              } else {
+                const minute = document.createElement("span");
+                minute.className = "timetable-minute";
+                minute.textContent = `${String(departure.minute).padStart(2, "0")}${dayClarification}`;
+                column.append(minute, " ");
+              }
             }
             line.append(column);
           }
@@ -2246,6 +2283,24 @@ function showVariantTable(variant: RouteVariant, kind: "shapes.txt" | "trips.txt
   showFilteredTable(table, kind === "shapes.txt"
     ? `Showing rows for shape ${variant.shapeId}.`
     : "Showing trips for this variant.");
+}
+
+function showTimetableTrips(tripIds: readonly string[]): void {
+  if (!feed) return;
+  if (tripIds.length === 1) {
+    const trip = feed.indexes.tripsById.get(tripIds[0]);
+    if (trip) showTrip(trip);
+    return;
+  }
+  if (tripIds.length > 1) {
+    const table = feed.tables.find((candidate) => candidate.kind === "trips.txt");
+    if (!table?.kind) return;
+    const tripIdSet = new Set(tripIds);
+    showFilteredTable(
+      { ...table, rows: table.rows.filter((row) => Boolean(row.fields.trip_id && tripIdSet.has(row.fields.trip_id))) },
+      `Showing trips at this timetable time.`,
+    );
+  }
 }
 
 function showFilteredTable(table: GtfsTable, message: string): void {

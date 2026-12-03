@@ -648,7 +648,7 @@ test("timetable includes only the first stop when a trip loops back to it", () =
   const variant = getRouteVariants(feed, "r").variants[0];
   const timetable = getVariantTimetable(feed, variant)[0];
   assert.deepEqual(timetable.rows, [
-    { hour: 7, departures: [{ minute: 10, days: [1, 2, 3, 4, 5] }] },
+    { hour: 7, departures: [{ minute: 10, days: [1, 2, 3, 4, 5], tripIds: ["loop"] }] },
   ]);
   const dateSchedule = getDateSchedule(feed, variant, "2026-01-05");
   assert.deepEqual(dateSchedule.rows.map(({ hour, departures }) => ({

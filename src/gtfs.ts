@@ -288,6 +288,7 @@ export interface FeedVariantMergeSummary {
 export interface VariantTimetableDeparture {
   minute: number;
   days: number[] | null;
+  tripIds: string[];
 }
 
 export interface VariantTimetableRow {
@@ -728,7 +729,7 @@ function buildVariantTimetable(
   const timetableDays = popularDayMasks.length > 0
     ? popularDayMasks.map(timetableDayMaskToDays)
     : [[1, 2, 3, 4, 5, 6, 7]];
-  const grouped = new Map<number, Map<number, Set<number | null>>>();
+  const grouped = new Map<number, Map<number, Map<number | null, Set<string>>>>();
   for (const trip of variant.trips) {
     const tripId = trip.fields.trip_id;
     if (!tripId) continue;
@@ -752,21 +753,27 @@ function buildVariantTimetable(
       minutes = new Map();
       grouped.set(hour, minutes);
     }
-    let dayMasks = minutes.get(minute);
-    if (!dayMasks) {
-      dayMasks = new Set();
-      minutes.set(minute, dayMasks);
+    let tripIdsByDayMask = minutes.get(minute);
+    if (!tripIdsByDayMask) {
+      tripIdsByDayMask = new Map();
+      minutes.set(minute, tripIdsByDayMask);
     }
-    dayMasks.add(tripDays);
+    let tripIds = tripIdsByDayMask.get(tripDays);
+    if (!tripIds) {
+      tripIds = new Set();
+      tripIdsByDayMask.set(tripDays, tripIds);
+    }
+    tripIds.add(tripId);
   }
   const rows: VariantTimetableRow[] = [...grouped.entries()]
     .sort(([left], [right]) => left - right)
     .map(([hour, minuteMap]) => ({
       hour,
       departures: [...minuteMap.entries()].sort(([left], [right]) => left - right)
-        .flatMap(([minute, dayMasks]) => [...dayMasks].map((dayMask) => ({
+        .flatMap(([minute, tripIdsByDayMask]) => [...tripIdsByDayMask.entries()].map(([dayMask, tripIds]) => ({
           minute,
           days: dayMask === null ? null : timetableDayMaskToDays(dayMask),
+          tripIds: [...tripIds],
         }))),
     }));
   return {
