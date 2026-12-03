@@ -3,6 +3,7 @@ import {
   Map as LibreMap,
   NavigationControl,
   Popup,
+  ScaleControl,
   setWorkerUrl,
   type GeoJSONSource,
   type SourceSpecification,
@@ -112,6 +113,8 @@ export class MapView {
   private baseLayer: MapBaseLayerId;
   private rasterBlackAndWhite = false;
   private container: HTMLElement;
+  private scaleControl: ScaleControl;
+  private scaleUnit: "metric" | "imperial" = "metric";
   private popup: Popup;
   private detailPopup: Popup;
   private pendingZoom: Coordinate | null = null;
@@ -180,6 +183,19 @@ export class MapView {
     this.popup = new Popup({ closeButton: false, closeOnClick: false });
     this.detailPopup = new Popup({ closeButton: true, closeOnClick: true });
     this.map.addControl(new NavigationControl(), "top-right");
+    this.scaleControl = new ScaleControl({ unit: "metric", maxWidth: 100 });
+    this.map.addControl(this.scaleControl, "bottom-left");
+    this.scaleControl._container.setAttribute("role", "button");
+    this.scaleControl._container.setAttribute("tabindex", "0");
+    this.scaleControl._container.title = "Scale: metric. Click to switch to imperial";
+    this.scaleControl._container.setAttribute("aria-label", "Scale: metric. Switch to imperial");
+    this.scaleControl._container.addEventListener("click", () => this.toggleScaleUnit());
+    this.scaleControl._container.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        this.toggleScaleUnit();
+      }
+    });
     this.map.addControl({
       onAdd: (map: LibreMap) => {
         const container = document.createElement("div");
@@ -448,6 +464,20 @@ export class MapView {
 
   setAutoRefocusEnabled(enabled: boolean): void {
     this.autoRefocusEnabled = enabled;
+  }
+
+  get scaleUnitState(): "metric" | "imperial" {
+    return this.scaleUnit;
+  }
+
+  toggleScaleUnit(): void {
+    this.scaleUnit = this.scaleUnit === "metric" ? "imperial" : "metric";
+    this.scaleControl.setUnit(this.scaleUnit);
+    const label = this.scaleUnit === "metric"
+      ? "Scale: metric. Switch to imperial"
+      : "Scale: imperial. Switch to metric";
+    this.scaleControl._container.title = label;
+    this.scaleControl._container.setAttribute("aria-label", label);
   }
 
   get autoRefocusEnabledState(): boolean {

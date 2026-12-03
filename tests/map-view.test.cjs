@@ -18,9 +18,10 @@ class FakeMap {
     this.paint = {};
     this.features = [];
     this.canvas = { style: {} };
+    this.controls = [];
   }
   on(event, handler) { this.events[event] = handler; }
-  addControl() {}
+  addControl(control) { this.controls.push(control); }
   addSource(id, source) { this.sources[id] = { data: source.data, setData(data) { this.data = data; } }; }
   getSource(id) { return this.sources[id]; }
   addLayer(layer) { this.layers[layer.id] = layer; }
@@ -52,6 +53,20 @@ Module._load = function(request, ...args) {
   if (request === "maplibre-gl") {
     return {
       Map: FakeMap, Popup: FakePopup, NavigationControl: class {},
+      ScaleControl: class {
+        constructor(options) {
+          this.options = options;
+          this._container = {
+            attributes: {},
+            setAttribute(name, value) { this.attributes[name] = value; },
+            addEventListener() {},
+            title: "",
+          };
+        }
+        setUnit(unit) { this.options.unit = unit; }
+        onAdd() { return this._container; }
+        onRemove() {}
+      },
       LngLatBounds: class { extend() {} }, setWorkerUrl() {},
     };
   }
@@ -87,6 +102,15 @@ test("base map options include none and default locally to none", () => {
   view.setBaseLayer("none");
   assert.equal(map.layers.basemap, undefined);
   assert.equal(map.layout["grid:visibility"], "visible");
+});
+
+test("scale bar defaults to metric and toggles on click", () => {
+  const view = new MapView({ classList: { toggle() {} } }, () => {}, () => {}, undefined, undefined, undefined, "none");
+  assert.equal(view.scaleUnitState, "metric");
+  view.toggleScaleUnit();
+  assert.equal(view.scaleUnitState, "imperial");
+  view.toggleScaleUnit();
+  assert.equal(view.scaleUnitState, "metric");
 });
 
 test("black and white toggle applies to raster basemaps", () => {

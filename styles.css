@@ -921,6 +921,10 @@ tbody tr:last-child td {
   overflow: visible;
 }
 
+.maplibregl-ctrl-scale[role="button"] {
+  cursor: pointer;
+}
+
 .map-settings-menu {
   position: absolute;
   z-index: 1;
