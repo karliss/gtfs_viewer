@@ -2065,15 +2065,13 @@ function showRoute(route: GtfsRow<"routes.txt">): void {
       }
       if (name === "Trips" && feed.tables.some((table) => table.kind === "trips.txt")) {
         description.replaceChildren();
-        description.append(`${variant.trips.length} trips`);
         const exampleTrips = variant.trips
           .map((trip) => trip.fields.trip_id)
           .filter((tripId): tripId is string => Boolean(tripId))
           .slice(0, 5);
         if (exampleTrips.length) {
-          description.append(" · ");
           for (const [exampleIndex, tripId] of exampleTrips.entries()) {
-            if (exampleIndex) description.append(", ");
+            if (exampleIndex) description.append(" ");
             const tripButton = document.createElement("button");
             tripButton.type = "button";
             tripButton.className = "route-link";
@@ -2085,8 +2083,10 @@ function showRoute(route: GtfsRow<"routes.txt">): void {
             });
             description.append(tripButton);
           }
-          if (variant.trips.length > 5) description.append("...");
+          if (variant.trips.length > 5) description.append(" ...");
         }
+        if (exampleTrips.length) description.append(" ");
+        description.append(`(${variant.trips.length} total `);
         const tripsButton = document.createElement("button");
         tripsButton.type = "button";
         tripsButton.className = "route-map-icon";
@@ -2094,7 +2094,7 @@ function showRoute(route: GtfsRow<"routes.txt">): void {
         tripsButton.title = "View variant trips";
         tripsButton.setAttribute("aria-label", `View ${variant.trips.length} trips for this variant`);
         tripsButton.addEventListener("click", () => showVariantTable(variant, "trips.txt"));
-        description.append(" ", tripsButton);
+        description.append(tripsButton, ")");
       }
       properties.append(term, description);
     }
