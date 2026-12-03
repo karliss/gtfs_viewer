@@ -307,6 +307,11 @@ app.innerHTML = `
         </div>
       </form>
     </dialog>
+    <dialog id="timetable-trip-dialog" aria-labelledby="timetable-trip-dialog-heading">
+      <h2 id="timetable-trip-dialog-heading">Choose a trip</h2>
+      <ul id="timetable-trip-options"></ul>
+      <button id="timetable-trip-dialog-close" type="button">Close</button>
+    </dialog>
   </main>
 `;
 
@@ -422,6 +427,8 @@ const shapeComparisonFirstStatus = element<HTMLSpanElement>("#shape-comparison-f
 const shapeComparisonSecondStatus = element<HTMLSpanElement>("#shape-comparison-second-status");
 const shapeIdOptions = element<HTMLDataListElement>("#shape-id-options");
 const shapeComparisonError = element<HTMLParagraphElement>("#shape-comparison-error");
+const timetableTripDialog = element<HTMLDialogElement>("#timetable-trip-dialog");
+const timetableTripOptions = element<HTMLUListElement>("#timetable-trip-options");
 const warningsView = element<HTMLElement>("#warnings-view");
 const warningTypes = element<HTMLElement>("#warning-types");
 const warningTables = element<HTMLElement>("#warning-tables");
@@ -2183,10 +2190,10 @@ function showRoute(route: GtfsRow<"routes.txt">): void {
                 const minute = document.createElement("button");
                 minute.type = "button";
                 minute.className = "timetable-minute schedule-date-button";
-                minute.textContent = String(departure.minute).padStart(2, "0");
-                minute.title = departure.tripIds.length === 1
-                  ? `Open trip ${departure.tripIds[0]}`
-                  : `View ${departure.tripIds.length} trips`;
+                minute.textContent = `${String(departure.minute).padStart(2, "0")}${departure.multipleTrips ? "*" : ""}`;
+                minute.title = departure.tripIds.length > 1
+                  ? `Choose from ${departure.tripIds.length} trips`
+                  : `Open trip ${departure.tripIds[0]}`;
                 minute.addEventListener("click", () => showTimetableTrips(departure.tripIds));
                 column.append(minute);
                 if (dayClarification) column.append(document.createTextNode(dayClarification));
@@ -2292,15 +2299,29 @@ function showTimetableTrips(tripIds: readonly string[]): void {
     if (trip) showTrip(trip);
     return;
   }
-  if (tripIds.length > 1) {
-    const table = feed.tables.find((candidate) => candidate.kind === "trips.txt");
-    if (!table?.kind) return;
-    const tripIdSet = new Set(tripIds);
-    showFilteredTable(
-      { ...table, rows: table.rows.filter((row) => Boolean(row.fields.trip_id && tripIdSet.has(row.fields.trip_id))) },
-      `Showing trips at this timetable time.`,
-    );
+  if (tripIds.length === 0) return;
+  timetableTripOptions.replaceChildren();
+  for (const tripId of tripIds) {
+    const trip = feed.indexes.tripsById.get(tripId);
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "route-link";
+    if (trip) {
+      const name = trip.fields.trip_headsign || trip.fields.trip_short_name;
+      button.textContent = name && name !== tripId ? `${tripId} — ${name}` : tripId;
+    } else {
+      button.textContent = tripId;
+    }
+    button.addEventListener("click", () => {
+      if (!trip) return;
+      timetableTripDialog.close();
+      showTrip(trip);
+    });
+    item.append(button);
+    timetableTripOptions.append(item);
   }
+  timetableTripDialog.showModal();
 }
 
 function showFilteredTable(table: GtfsTable, message: string): void {
@@ -3432,6 +3453,7 @@ form.addEventListener("submit", async (event) => {
 
 element<HTMLButtonElement>("#agency-dialog-close").addEventListener("click", () => agencyDialog.close());
 element<HTMLButtonElement>("#fare-dialog-close").addEventListener("click", () => fareDialog.close());
+element<HTMLButtonElement>("#timetable-trip-dialog-close").addEventListener("click", () => timetableTripDialog.close());
 element<HTMLButtonElement>("#shape-comparison-cancel").addEventListener("click", () => shapeComparisonDialog.close());
 historyCompareShapes.addEventListener("click", () => openShapeComparisonDialog());
 function updateShapeIdVerification(): void {

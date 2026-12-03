@@ -1,0 +1,13 @@
+route_id,service_id,trip_id,shape_id,trip_headsign,direction_id
+R1,monday,M1,S1,Center,0
+R1,tuesday,T1,S1,Center,0
+R1,wednesday,W1,S1,Center,0
+R1,thursday,H1,S1,Center,0
+R1,friday,F1,S1,Center,0
+R1,saturday,SA1,S1,Center,0
+R1,sunday,SU1,S1,Center,0
+R1,weekday,EA1,S1,Center,0
+R1,weekday,EA2,S1,Center,0
+R1,weekend,EW1,S1,Center,0
+R1,monday,EM1,S1,Center,0
+R1,monday,EM2,S1,Center,0

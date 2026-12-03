@@ -637,6 +637,37 @@ test("sorts timetable day ranges by weekday", () => {
   assert.deepEqual(getVariantTimetable(feed, variant)[0].popularDays, [[1, 3], [2]]);
 });
 
+test("combines timetable trips at the same minute and marks multiple trips", () => {
+  const feed = loadGtfs(archive({
+    "trips.txt": "route_id,trip_id,service_id,shape_id\n"
+      + "r,t12,s12,s\nr,t23,s23,s\nr,tweekday,sweekday,s\nr,tweekend,sweekend,s\n",
+    "stop_times.txt": "trip_id,departure_time,stop_id,stop_sequence\n"
+      + "t12,07:10:00,a,1\nt23,07:10:00,a,1\n"
+      + "tweekday,08:10:00,a,1\ntweekend,08:10:00,a,1\n",
+    "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+      + "s12,1,1,0,0,0,0,0,20260101,20261231\n"
+      + "s23,0,1,1,0,0,0,0,20260101,20261231\n"
+      + "sweekday,1,1,1,1,1,0,0,20260101,20261231\n"
+      + "sweekend,0,0,0,0,0,1,1,20260101,20261231\n",
+  }));
+  const variant = getRouteVariants(feed, "r").variants[0];
+  const timetable = getVariantTimetable(feed, variant)[0];
+  assert.deepEqual(timetable.rows, [
+    {
+      hour: 7,
+      departures: [
+        { minute: 10, days: [1, 2, 3], tripIds: ["t12", "t23"], multipleTrips: true },
+      ],
+    },
+    {
+      hour: 8,
+      departures: [
+        { minute: 10, days: [1, 2, 3, 4, 5, 6, 7], tripIds: ["tweekday", "tweekend"], multipleTrips: false },
+      ],
+    },
+  ]);
+});
+
 test("timetable includes only the first stop when a trip loops back to it", () => {
   const feed = loadGtfs(archive({
     "trips.txt": "route_id,trip_id,service_id,shape_id\nr,loop,service,s\n",
@@ -648,7 +679,7 @@ test("timetable includes only the first stop when a trip loops back to it", () =
   const variant = getRouteVariants(feed, "r").variants[0];
   const timetable = getVariantTimetable(feed, variant)[0];
   assert.deepEqual(timetable.rows, [
-    { hour: 7, departures: [{ minute: 10, days: [1, 2, 3, 4, 5], tripIds: ["loop"] }] },
+    { hour: 7, departures: [{ minute: 10, days: [1, 2, 3, 4, 5], tripIds: ["loop"], multipleTrips: false }] },
   ]);
   const dateSchedule = getDateSchedule(feed, variant, "2026-01-05");
   assert.deepEqual(dateSchedule.rows.map(({ hour, departures }) => ({
