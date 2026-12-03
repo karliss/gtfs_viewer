@@ -718,6 +718,12 @@ export function getPopularTimetableDayMasks(serviceMasks: readonly number[]): nu
   return dayMasks.sort((left, right) => (left & -left) - (right & -right));
 }
 
+interface TimetableMinuteAccumulator {
+  dayMask: number | null;
+  tripIds: Set<string>;
+  multipleTrips: boolean;
+}
+
 function buildVariantTimetable(
   feed: GtfsFeed,
   variant: RouteVariant,
@@ -730,7 +736,8 @@ function buildVariantTimetable(
   const timetableDays = popularDayMasks.length > 0
     ? popularDayMasks.map(timetableDayMaskToDays)
     : [[1, 2, 3, 4, 5, 6, 7]];
-  const grouped = new Map<number, Map<number, Map<number | null, Set<string>>>>();
+  // Timetable grouping: hour -> minute -> one combined departure for that minute.
+  const grouped = new Map<number, Map<number, TimetableMinuteAccumulator>>();
   for (const trip of variant.trips) {
     const tripId = trip.fields.trip_id;
     if (!tripId) continue;
@@ -754,50 +761,36 @@ function buildVariantTimetable(
       minutes = new Map();
       grouped.set(hour, minutes);
     }
-    let tripIdsByDayMask = minutes.get(minute);
-    if (!tripIdsByDayMask) {
-      tripIdsByDayMask = new Map();
-      minutes.set(minute, tripIdsByDayMask);
+    let departure = minutes.get(minute);
+    if (!departure) {
+      departure = { dayMask: tripDays, tripIds: new Set(), multipleTrips: false };
+      minutes.set(minute, departure);
+    } else {
+      if (departure.dayMask !== null && tripDays !== null
+        && (departure.dayMask & tripDays) !== 0) {
+        departure.multipleTrips = true;
+      }
+      if (tripDays === null) {
+        departure.dayMask = null;
+      } else if (departure.dayMask !== null) {
+        departure.dayMask |= tripDays;
+      }
     }
-    let tripIds = tripIdsByDayMask.get(tripDays);
-    if (!tripIds) {
-      tripIds = new Set();
-      tripIdsByDayMask.set(tripDays, tripIds);
-    }
-    tripIds.add(tripId);
+    departure.tripIds.add(tripId);
   }
   const rows: VariantTimetableRow[] = [...grouped.entries()]
     .sort(([left], [right]) => left - right)
     .map(([hour, minuteMap]) => ({
       hour,
       departures: [...minuteMap.entries()].sort(([left], [right]) => left - right)
-        .flatMap(([minute, tripIdsByDayMask]) => {
-          let combinedDayMask: number | null | undefined;
-          const combinedTripIds = new Set<string>();
-          let multipleTrips = false;
-          for (const [dayMask, idsAtMask] of tripIdsByDayMask) {
-            if (dayMask === null) {
-              combinedDayMask = null;
-            } else {
-              if (idsAtMask.size > 1) multipleTrips = true;
-              if (combinedDayMask !== null
-                && ((combinedDayMask ?? 0) & dayMask) !== 0
-                && [...idsAtMask].some((tripId) => !combinedTripIds.has(tripId))) {
-                multipleTrips = true;
-              }
-              combinedDayMask = (combinedDayMask ?? 0) | dayMask;
-            }
-            for (const tripId of idsAtMask) combinedTripIds.add(tripId);
-          }
-          return [{
-            minute,
-            days: combinedDayMask === null || combinedDayMask === undefined
-              ? null
-              : timetableDayMaskToDays(combinedDayMask),
-            tripIds: [...combinedTripIds],
-            multipleTrips,
-          }];
-        }),
+        .map(([minute, departure]) => ({
+          minute,
+          days: departure.dayMask === null
+            ? null
+            : timetableDayMaskToDays(departure.dayMask),
+          tripIds: [...departure.tripIds],
+          multipleTrips: departure.multipleTrips,
+        })),
     }));
   return {
     popularDays: timetableDays,
