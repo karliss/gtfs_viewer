@@ -289,6 +289,7 @@ export interface VariantTimetableDeparture {
   minute: number;
   days: number[] | null;
   tripIds: string[];
+  multipleTrips: boolean;
 }
 
 export interface VariantTimetableRow {
@@ -770,11 +771,33 @@ function buildVariantTimetable(
     .map(([hour, minuteMap]) => ({
       hour,
       departures: [...minuteMap.entries()].sort(([left], [right]) => left - right)
-        .flatMap(([minute, tripIdsByDayMask]) => [...tripIdsByDayMask.entries()].map(([dayMask, tripIds]) => ({
-          minute,
-          days: dayMask === null ? null : timetableDayMaskToDays(dayMask),
-          tripIds: [...tripIds],
-        }))),
+        .flatMap(([minute, tripIdsByDayMask]) => {
+          let combinedDayMask: number | null | undefined;
+          const combinedTripIds = new Set<string>();
+          let multipleTrips = false;
+          for (const [dayMask, idsAtMask] of tripIdsByDayMask) {
+            if (dayMask === null) {
+              combinedDayMask = null;
+            } else {
+              if (idsAtMask.size > 1) multipleTrips = true;
+              if (combinedDayMask !== null
+                && ((combinedDayMask ?? 0) & dayMask) !== 0
+                && [...idsAtMask].some((tripId) => !combinedTripIds.has(tripId))) {
+                multipleTrips = true;
+              }
+              combinedDayMask = (combinedDayMask ?? 0) | dayMask;
+            }
+            for (const tripId of idsAtMask) combinedTripIds.add(tripId);
+          }
+          return [{
+            minute,
+            days: combinedDayMask === null || combinedDayMask === undefined
+              ? null
+              : timetableDayMaskToDays(combinedDayMask),
+            tripIds: [...combinedTripIds],
+            multipleTrips,
+          }];
+        }),
     }));
   return {
     popularDays: timetableDays,
